@@ -6,6 +6,10 @@ import { createPreferencesStore } from './preferences-store';
 
 export const preferencesStore = createPreferencesStore(deviceStorage);
 export const supportsHaptics = Platform.OS === 'android' || Platform.OS === 'ios';
+// Expo rejects Confirm below Android 11 (API 30).
+export const androidHapticType = Platform.OS === 'android' && Platform.Version >= 30
+  ? AndroidHaptics.Confirm
+  : AndroidHaptics.Long_Press;
 
 export function usePreferences() {
   const snapshot = useSyncExternalStore(preferencesStore.subscribe, preferencesStore.getSnapshot);
@@ -16,9 +20,9 @@ export function usePreferences() {
 export function playHapticFeedback() {
   if (!supportsHaptics || !preferencesStore.getSnapshot().preferences.haptics) return;
   const feedback = Platform.OS === 'android'
-    ? performAndroidHapticsAsync(AndroidHaptics.Confirm)
+    ? performAndroidHapticsAsync(androidHapticType)
     : notificationAsync(NotificationFeedbackType.Success);
-  void feedback.catch(() => {
-    // Haptics are optional and should never interrupt settings or results.
+  void feedback.catch(error => {
+    if (__DEV__) console.warn('Haptic feedback request failed.', error);
   });
 }
