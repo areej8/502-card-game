@@ -16,6 +16,8 @@ export type MatchRecord = Readonly<{
   standings: NonNullable<ReturnType<typeof matchResults>>['players'];
 }>;
 
+export const devMatchPrefix = 'dev-test-';
+
 export function makeMatchRecord(
   state: GameState | null,
   match: { id: string; completedAt: number | null } | null,

@@ -10,6 +10,28 @@ type Value = { stringValue: string } | { integerValue: string } | { booleanValue
 type Fields = { [key: string]: Value };
 type Document = { fields?: Fields };
 type DocumentsPage = { documents?: Document[]; nextPageToken?: string };
+type FirebaseErrorResponse = { error?: { status?: string; message?: string } };
+
+async function firebaseError(response: Response, stage: 'Authentication' | 'Firestore') {
+  const body = await response.json().catch(() => null) as FirebaseErrorResponse | null;
+  const message = body?.error?.message;
+  const code = stage === 'Authentication' && typeof message === 'string'
+    ? message.split(' : ')[0]
+    : body?.error?.status;
+  const safeCode = typeof code === 'string' && /^[A-Z][A-Z_0-9]{1,60}$/.test(code) ? ` ${code}` : '';
+  const status = `${stage} failed (HTTP ${response.status}${safeCode}).`;
+  if (stage === 'Authentication') {
+    return new Error(`${status} Check the Firebase API key and that Anonymous sign-in is enabled.`);
+  }
+  if (response.status === 403) {
+    return new Error(`${status} Check the user-scoped Firestore rules and project access.`);
+  }
+  if (response.status === 401) return new Error(`${status} Firebase rejected the authentication token.`);
+  if (response.status === 404 || response.status === 400) {
+    return new Error(`${status} Check the Firebase project ID and its default Firestore database.`);
+  }
+  return new Error(status);
+}
 
 function encode(value: unknown): Value {
   if (typeof value === 'string') return { stringValue: value };
@@ -45,12 +67,17 @@ export function createFirebaseHistory(config: Config, storage: KeyValueStorage, 
   let signingIn: Promise<Session> | undefined;
 
   async function request<T>(url: string, init?: RequestInit): Promise<T> {
+    const stage = url.startsWith('https://firestore.googleapis.com/') ? 'Firestore' : 'Authentication';
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetcher(url, { ...init, signal: controller.signal });
-      if (!response.ok) throw new Error(`Firebase request failed (${response.status}).`);
-      return await response.json() as T;
+      const response = await fetcher(url, { ...init, signal: controller.signal }).catch(() => {
+        throw new Error(`${stage} network request ${controller.signal.aborted ? 'timed out' : 'failed'}. Check your connection and retry.`);
+      });
+      if (!response.ok) throw await firebaseError(response, stage);
+      return await response.json().catch(() => {
+        throw new Error(`${stage} returned an unreadable response.`);
+      }) as T;
     } finally {
       clearTimeout(timeout);
     }
@@ -93,6 +120,7 @@ export function createFirebaseHistory(config: Config, storage: KeyValueStorage, 
     }
     if (!session) throw new Error('Firebase authentication is unavailable.');
     return {
+      uid: session.uid,
       collection: `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/users/${encodeURIComponent(session.uid)}/matches`,
       headers: { Authorization: `Bearer ${session.token}` },
     };
@@ -117,12 +145,13 @@ export function createFirebaseHistory(config: Config, storage: KeyValueStorage, 
       return newestFirst(records);
     },
     async save(record: MatchRecord) {
-      const { collection, headers } = await connection();
+      const { collection, headers, uid } = await connection();
       await request(`${collection}/${encodeURIComponent(record.id)}`, {
         method: 'PATCH',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ fields: encodeFields(record) }),
       });
+      return `users/${uid}/matches/${record.id}`;
     },
   };
 }
