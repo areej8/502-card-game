@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { router } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, fonts, NeoButton, surface } from '../components/club-ui';
+import { colors, fonts, NeoButton, ScreenContainer, surface } from '../components/club-ui';
+import { liveRoutes } from '../navigation/routes';
 
 const specials = [
   { mark: 'J', name: 'Jack', color: colors.yellow, rule: 'A wild card you can play on any card during normal play. Choose the suit the next player must follow.' },
@@ -48,11 +48,11 @@ function RuleList({ items }: { items: string[] }) {
 
 export default function RulesScreen() {
   return (
-    <SafeAreaView style={styles.screen}>
+    <ScreenContainer>
       <View style={styles.back}>
         <NeoButton label="Back to Home" color={colors.yellow}
           icon={<ArrowLeft size={20} color={colors.ink} />}
-          onPress={() => router.canGoBack() ? router.back() : router.replace('/')} />
+          onPress={() => router.canGoBack() ? router.back() : router.replace(liveRoutes.Home)} />
       </View>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.content}>
@@ -127,12 +127,11 @@ export default function RulesScreen() {
           </SectionCard>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.cream },
   back: { width: '100%', maxWidth: 590, alignSelf: 'center', paddingTop: 12, paddingBottom: 10, paddingHorizontal: 23 },
   scroll: { paddingHorizontal: 23, paddingTop: 19, paddingBottom: 30 },
   content: { width: '100%', maxWidth: 544, alignSelf: 'center', paddingRight: 4, gap: 17 },
