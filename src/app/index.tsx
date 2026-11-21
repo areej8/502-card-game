@@ -55,7 +55,7 @@ export default function HomeScreen() {
 
           <View style={styles.actions}>
             <NeoButton label="Play" color={colors.orange} icon={<ArrowUpRight size={20} color={colors.ink} />}
-              onPress={() => Alert.alert('Coming soon', 'Gameplay is coming soon.')} />
+              onPress={() => router.navigate(liveRoutes.GameSetup)} />
             <NeoButton label="Rules" color={colors.teal} icon={<ArrowRight size={20} color={colors.ink} />}
               onPress={() => router.navigate(liveRoutes.Rules)} />
             <NeoButton label="Settings" color={colors.purple} icon={<Settings size={19} color={colors.ink} />}

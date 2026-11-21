@@ -14,5 +14,5 @@ export const routes = {
 export type ScreenName = keyof typeof routes;
 export type ScreenPath = typeof routes[ScreenName];
 export type ScreenParams = Record<ScreenName, undefined>;
-export const liveRoutes = { Home: routes.Home, Rules: routes.Rules } satisfies Partial<Record<ScreenName, Href>>;
+export const liveRoutes = { Home: routes.Home, Rules: routes.Rules , GameSetup: routes.GameSetup, Gameplay: routes.Gameplay } satisfies Partial<Record<ScreenName, Href>>;
 export type LiveScreenName = keyof typeof liveRoutes;
