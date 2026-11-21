@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { colors } from '../components/theme';
 import { GameProvider } from '../game/game-context';
+import { RecordCompletion } from '../history/record-completion';
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Bungee_400Regular, SpaceGrotesk_500Medium, SpaceGrotesk_700Bold });
@@ -16,6 +17,7 @@ export default function RootLayout() {
 
   return (
     <GameProvider>
+      <RecordCompletion />
       <StatusBar style="dark" />
       <Stack screenOptions={{
         headerShown: false,

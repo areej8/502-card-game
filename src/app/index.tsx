@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
-import { ArrowRight, ArrowUpRight, Settings } from 'lucide-react-native';
+import { ArrowRight, ArrowUpRight, History, Settings } from 'lucide-react-native';
 import { Alert, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { colors, fonts, NeoButton, PlayingCard, ScreenContainer, surface } from '../components/club-ui';
 import type { Card } from '../game/types';
 import { liveRoutes } from '../navigation/routes';
+
+const DevResultPreview = __DEV__ ? (require('../results/dev-preview') as typeof import('../results/dev-preview')).DevResultPreview : null;
 
 const cards = [
   { card: { id: '7-hearts', rank: '7', suit: 'hearts' }, x: 16, y: 29, angle: '-19deg' },
@@ -58,8 +60,11 @@ export default function HomeScreen() {
               onPress={() => Alert.alert('Coming soon', 'Gameplay is coming soon.')} />
             <NeoButton label="Rules" color={colors.teal} icon={<ArrowRight size={20} color={colors.ink} />}
               onPress={() => router.navigate(liveRoutes.Rules)} />
+            <NeoButton label="History" color={colors.yellow} icon={<History size={19} color={colors.ink} />}
+              onPress={() => router.navigate(liveRoutes.History)} />
             <NeoButton label="Settings" color={colors.purple} icon={<Settings size={19} color={colors.ink} />}
-              onPress={() => Alert.alert('Coming soon', 'Settings are coming soon.')} />
+              onPress={() => router.navigate(liveRoutes.Settings)} />
+            {DevResultPreview && <DevResultPreview />}
           </View>
 
           <Text style={styles.footer}>2–6 PLAYERS · 7 CARDS EACH · 502 POINTS</Text>
