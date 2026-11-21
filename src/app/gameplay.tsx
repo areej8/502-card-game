@@ -26,6 +26,7 @@ import type { CardId, Suit } from '../game/types';
 import { routes } from '../navigation/routes';
 import { BackHandler, Pressable } from 'react-native';
 import { PauseModal } from '../features/gameplay/pause-modal';
+import { EnterMotion } from '../features/gameplay/motion';
 
 const BOT_DELAY_MS = 900;
 const suitColor: Record<Suit, string> = {
@@ -164,7 +165,11 @@ useFocusEffect(useCallback(() => {
           <Text style={styles.small}>DRAW · {state.drawPile.length}</Text>
         </View>
         <View style={styles.pile}>
-          {topDiscard ? <PlayingCard card={topDiscard} /> : null}
+          {topDiscard ? (
+              <EnterMotion key={topDiscard.id} fromY={-30} fromScale={1.2} duration={200}>
+                <PlayingCard card={topDiscard} />
+              </EnterMotion>
+            ) : null}
           <Text style={styles.small}>
             {state.demandedSuit ? `SUIT: ${suitSymbol[state.demandedSuit]}` : 'DISCARD'}
           </Text>

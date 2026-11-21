@@ -2,19 +2,23 @@
  * Hand: renders the human player's cards in a single row.
  * Cards overlap so the whole hand fits the screen width; if the hand grows too
  * large (e.g. after penalty draws), it scrolls horizontally inside this area
- * only. Legality and press handling come from the parent (engine-driven);
+ * only. Newly arrived cards animate in (staggered when dealt together).
+ * Legality and press handling come from the parent (engine-driven);
+ * this component contains no game rules.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { PlayingCard } from '../../components/club-ui';
 import { cardDimensions } from '../../components/theme';
 import type { Card, CardId } from '../../game/types';
+import { EnterMotion } from './motion';
 
-const CARD_W = 85;
-const CARD_H = 124;
-const SHADOW = 6;      // room for the hard shadow
-const GAP = 8;         // spacing when cards fit without overlap
-const MIN_STEP = 30;   // below this visible strip, switch to scrolling
+const CARD_W = 85 ;
+const CARD_H = 124 ;
+const SHADOW = 6;
+const GAP = 8;
+const MIN_STEP = 30;
+const DEAL_STAGGER_MS = 70;
 
 type HandProps = {
   cards: readonly Card[];
@@ -26,6 +30,13 @@ type HandProps = {
 export function Hand({ cards, selectedId = null, isPlayable = () => true, onCardPress }: HandProps) {
   const [width, setWidth] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width - SHADOW);
+
+  // Cards seen in the previous render; anything else is newly dealt or drawn.
+  const known = useRef<Set<string>>(new Set());
+  const freshIds = cards.filter((c) => !known.current.has(c.id)).map((c) => c.id);
+  useEffect(() => {
+    if (width > 0) known.current = new Set(cards.map((c) => c.id));
+  }, [cards, width]);
 
   const n = cards.length;
   const naturalStep = CARD_W + GAP;
@@ -39,20 +50,26 @@ export function Hand({ cards, selectedId = null, isPlayable = () => true, onCard
     <View style={{ width: totalWidth, height: CARD_H + SHADOW }}>
       {cards.map((card, i) => {
         const playable = isPlayable(card);
+        const freshIndex = freshIds.indexOf(card.id);
         return (
-          <PlayingCard
+          <EnterMotion
             key={card.id}
-            card={card}
-            selected={card.id === selectedId}
-            disabled={!playable}
-            onPress={playable && onCardPress ? () => onCardPress(card) : undefined}
+            delay={freshIds.length > 1 && freshIndex >= 0 ? freshIndex * DEAL_STAGGER_MS : 0}
+            fromY={-70}
             style={{
               position: 'absolute',
               left: i * effectiveStep,
-              top: card.id === selectedId ? 0 : SHADOW, // selected card pops up
+              top: card.id === selectedId ? 0 : SHADOW,
               zIndex: i,
             }}
-          />
+          >
+            <PlayingCard
+              card={card}
+              selected={card.id === selectedId}
+              disabled={!playable}
+              onPress={playable && onCardPress ? () => onCardPress(card) : undefined}
+            />
+          </EnterMotion>
         );
       })}
     </View>
