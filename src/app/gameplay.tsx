@@ -23,7 +23,7 @@ import { TabBar, type TabKey } from '../features/gameplay/tab-bar';
 import { getBotDecision } from '../game/bots';
 import { useGame } from '../game/game-context';
 import type { CardId, Suit } from '../game/types';
-import { liveRoutes } from '../navigation/routes';
+import { routes } from '../navigation/routes';
 
 const BOT_DELAY_MS = 900;
 const suitColor: Record<Suit, string> = {
@@ -47,7 +47,7 @@ export default function GameplayScreen() {
 
   // Route guard: no match => Home (never dispatches a restart).
   useEffect(() => {
-    if (!state) router.replace(liveRoutes.Home);
+    if (!state) router.replace(routes.Home);
   }, [state]);
 
   // Clear selection whenever the engine accepts an action.
@@ -194,7 +194,7 @@ export default function GameplayScreen() {
       {state.phase === 'match-over' ? (
         <View style={styles.temp}>
           <Text style={styles.status}>MATCH OVER · WINNER: {state.players.find((p) => p.id === state.matchWinnerId)?.name}</Text>
-          <NeoButton label="Home" color={colors.yellow} onPress={() => router.replace(liveRoutes.Home)} />
+          <NeoButton label="Home" color={colors.yellow} onPress={() => router.replace(  routes.Home)} />
         </View>
       ) : null}
     </ScrollView>

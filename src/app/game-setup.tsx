@@ -9,7 +9,7 @@ import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } fro
 import { colors, fonts, NeoButton, ScreenContainer, surface } from '../components/club-ui';
 import { useGame } from '../game/game-context';
 import type { GameAction, PlayerConfig } from '../game/types';
-import { liveRoutes } from '../navigation/routes';
+import { routes } from '../navigation/routes';
 
 const MAX_NAME_LENGTH = 12;
 const BOT_NAMES = ['Bot Ace', 'Bot Jack', 'Bot Queen', 'Bot King', 'Bot Joker'];
@@ -33,7 +33,7 @@ export default function GameSetupScreen() {
     awaitingResult.current = false;
 
     if (lastTransition.ok && lastTransition.state.phase === 'turn') {
-      router.replace(liveRoutes.Gameplay);
+      router.replace(routes.Gameplay);
     } else {
       setStarting(false);
       setError(lastTransition.ok ? 'Unexpected game phase.' : errorText[lastTransition.error] ?? 'Could not start the match.');
