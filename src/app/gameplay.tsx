@@ -10,8 +10,8 @@
  *   revision, and is cancelled on unmount or any state change.
  * No game rules live here; legality always comes from the engine.
  */
-import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { router , useFocusEffect } from 'expo-router';
+import { useCallback , useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CardBack, colors, fonts, NeoButton, PlayingCard, ScreenContainer } from '../components/club-ui';
 import { ChatTab } from '../features/gameplay/chat-tab';
@@ -24,6 +24,8 @@ import { getBotDecision } from '../game/bots';
 import { useGame } from '../game/game-context';
 import type { CardId, Suit } from '../game/types';
 import { routes } from '../navigation/routes';
+import { BackHandler, Pressable } from 'react-native';
+import { PauseModal } from '../features/gameplay/pause-modal';
 
 const BOT_DELAY_MS = 900;
 const suitColor: Record<Suit, string> = {
@@ -34,18 +36,33 @@ export default function GameplayScreen() {
   const { state, dispatch, activePlayer, legalActions, playableCards, currentPenalty, topDiscard } = useGame();
   const [tab, setTab] = useState<TabKey>('game');
   const [selectedId, setSelectedId] = useState<CardId | null>(null);
+const [paused, setPaused] = useState(false);
+const [focused, setFocused] = useState(true);
 
+// Pause bots when another screen is on top of Gameplay.
+useFocusEffect(useCallback(() => {
+  setFocused(true);
+  return () => setFocused(false);
+}, []));
+
+// Android back button opens the pause menu instead of leaving mid-match.
+useFocusEffect(useCallback(() => {
+  const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+    setPaused(true);
+    return true;
+  });
+  return () => sub.remove();
+}, []));
   useRecordMatchLog();
 
   const stateRef = useRef(state);
   stateRef.current = state;
 
   const inPlay = state?.phase === 'turn' || state?.phase === 'choose-suit';
-  const humanTurn = inPlay && activePlayer?.kind === 'human';
-  // Revision a bot must act on, or null when no bot should move right now.
-  const botRevision = inPlay && activePlayer?.kind === 'bot' ? state!.revision : null;
-
-  // Route guard: no match => Home (never dispatches a restart).
+  const active = inPlay && !paused && focused;
+  const humanTurn = active && activePlayer?.kind === 'human';
+  const botRevision = active && activePlayer?.kind === 'bot' ? state!.revision : null;
+    // Route guard: no match => Home (never dispatches a restart).
   useEffect(() => {
     if (!state) router.replace(routes.Home);
   }, [state]);
@@ -102,7 +119,14 @@ export default function GameplayScreen() {
 
   const gameTab = (
     <ScrollView contentContainerStyle={styles.gameScroll} showsVerticalScrollIndicator={false}>
-      <Text style={styles.header}>ROUND {state.round}</Text>
+      <View style={styles.headerRow}>
+  <Text style={styles.header}>ROUND {state.round}</Text>
+  {inPlay ? (
+    <Pressable accessibilityRole="button" accessibilityLabel="Pause game" onPress={() => setPaused(true)} style={styles.pauseBtn}>
+      <Text style={styles.pauseText}>II</Text>
+    </Pressable>
+  ) : null}
+</View>
 
       <View style={styles.strip}>
         {state.players.map((p) => (
@@ -199,7 +223,18 @@ export default function GameplayScreen() {
       ) : null}
     </ScrollView>
   );
+function restartMatch() {
+  if (!state) return;
+  const players = state.players.map(({ id, name, kind }) => ({ id, name, kind }));
+  const seed = Math.floor(Math.random() * 2 ** 31);
+  dispatch({ type: 'RESTART_GAME', revision: state.revision, players, seed });
+  setPaused(false); // bot timer was already cancelled; the new revision restarts the cycle
+}
 
+function quitMatch() {
+  setPaused(false);
+  router.replace(routes.Home); // unmount cancels any timer; nothing is recorded as completed
+}
   return (
     <ScreenContainer>
       <View style={styles.content}>
@@ -207,6 +242,7 @@ export default function GameplayScreen() {
           {tab === 'game' ? gameTab : tab === 'scores' ? <ScoresTab /> : <ChatTab />}
         </View>
         <TabBar active={tab} onChange={setTab} yourTurn={!!humanTurn} />
+        <PauseModal visible={paused} onResume={() => setPaused(false)} onRestart={restartMatch} onQuit={quitMatch} />
       </View>
     </ScreenContainer>
   );
@@ -215,6 +251,9 @@ export default function GameplayScreen() {
 const styles = StyleSheet.create({
   content: { flex: 1, width: '100%', maxWidth: 430, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 12 },
   body: { flex: 1 },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  pauseBtn: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.yellow, borderWidth: 3, borderColor: colors.ink, borderRadius: 12 },
+  pauseText: { fontFamily: fonts.title, fontSize: 20, color: colors.ink },
   gameScroll: { flexGrow: 1, gap: 12, paddingRight: 4 },
   header: { fontFamily: fonts.title, fontSize: 24, color: colors.ink },
   strip: { flexDirection: 'row', gap: 12 },
