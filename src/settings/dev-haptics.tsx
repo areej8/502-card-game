@@ -3,10 +3,13 @@ import {
   notificationAsync, NotificationFeedbackType, performAndroidHapticsAsync,
 } from 'expo-haptics';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
 import { colors, fonts, spacing, surface } from '../components/theme';
 import { ResultNote } from '../results/result-view';
-import { androidHapticType } from './preferences';
+
+const androidHapticType = Platform.OS === 'android' && Platform.Version >= 30
+  ? AndroidHaptics.Confirm
+  : AndroidHaptics.Long_Press;
 
 const tests = [
   { label: 'Impact · Heavy', run: () => impactAsync(ImpactFeedbackStyle.Heavy) },
