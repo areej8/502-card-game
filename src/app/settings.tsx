@@ -4,7 +4,7 @@ import { colors, fonts, NeoButton, surface } from '../components/club-ui';
 import { spacing } from '../components/theme';
 import { routes } from '../navigation/routes';
 import { ResultHeading, ResultNote, ResultsPage } from '../results/result-view';
-import { preferencesStore, supportsHaptics, usePreferences } from '../settings/preferences';
+import { playHapticFeedback, preferencesStore, supportsHaptics, usePreferences } from '../settings/preferences';
 import type { Preferences } from '../settings/preferences-store';
 
 function PreferenceRow({ name, label, description, checked }: {
@@ -16,7 +16,11 @@ function PreferenceRow({ name, label, description, checked }: {
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label}
       accessibilityHint={description} accessibilityState={{ checked }}
-      onPress={() => void preferencesStore.set(name, !preferencesStore.getSnapshot().preferences[name])}
+      onPress={() => {
+        const enabled = !preferencesStore.getSnapshot().preferences[name];
+        void preferencesStore.set(name, enabled);
+        if (name === 'haptics' && enabled) playHapticFeedback();
+      }}
       style={({ pressed }) => [surface.outline, styles.row, { backgroundColor: pressed ? colors.cream : colors.white }]}>
       <View style={styles.label}>
         <Text style={styles.title}>{label}</Text>
@@ -41,7 +45,7 @@ export default function SettingsScreen() {
           description="Animate scores and winner celebrations. System reduced motion takes priority."
           checked={preferences.animations} />
         {supportsHaptics && <PreferenceRow name="haptics" label="Haptic feedback"
-          description="Vibrate after a match win." checked={preferences.haptics} />}
+          description="Feel a pulse when enabled and after a match win." checked={preferences.haptics} />}
       </>}
       <NeoButton label="Home" color={colors.teal} onPress={() => router.dismissTo(routes.Home)} />
     </ResultsPage>

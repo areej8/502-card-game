@@ -1,5 +1,6 @@
+import { AndroidHaptics, notificationAsync, NotificationFeedbackType, performAndroidHapticsAsync } from 'expo-haptics';
 import { useEffect, useSyncExternalStore } from 'react';
-import { Platform, Vibration } from 'react-native';
+import { Platform } from 'react-native';
 import { deviceStorage } from '../storage/device-storage';
 import { createPreferencesStore } from './preferences-store';
 
@@ -13,5 +14,11 @@ export function usePreferences() {
 }
 
 export function playHapticFeedback() {
-  if (supportsHaptics && preferencesStore.getSnapshot().preferences.haptics) Vibration.vibrate(35);
+  if (!supportsHaptics || !preferencesStore.getSnapshot().preferences.haptics) return;
+  const feedback = Platform.OS === 'android'
+    ? performAndroidHapticsAsync(AndroidHaptics.Confirm)
+    : notificationAsync(NotificationFeedbackType.Success);
+  void feedback.catch(() => {
+    // Haptics are optional and should never interrupt settings or results.
+  });
 }
