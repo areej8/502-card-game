@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDevMatch } from '../src/history/dev-match.ts';
 import { createFirebaseHistory } from '../src/history/firebase-history.ts';
 import { createHistoryService } from '../src/history/history-service.ts';
 import { createHistoryStore, isMatchRecord, makeMatchRecord } from '../src/history/history-store.ts';
-import { replayResult } from '../src/results/dev-scenarios.ts';
+import { replayResult } from './fixtures/result-scenarios.ts';
 import { createPreferencesStore } from '../src/settings/preferences-store.ts';
 import { memoryStorage } from '../src/storage/key-value.ts';
 
@@ -127,30 +126,26 @@ test('preferences round-trip and recover from a failed write', async () => {
   assert.deepEqual(reloaded.getSnapshot().preferences, { animations: false, haptics: true });
 });
 
-test('development matches use unique rule-compatible IDs and the existing completed match schema', () => {
-  const record = createDevMatch();
-  assert.match(record.id, /^dev-test-/);
+test('completed match records satisfy the history schema and preserve their identity', () => {
+  const record = finished('win', 'completed-match-123');
   assert.ok(isMatchRecord(record));
-  assert.notEqual(createDevMatch().id, record.id);
-  assert.deepEqual(record, finished('win', record.id, record.completedAt));
+  assert.equal(record.id, 'completed-match-123');
+  assert.equal(record.completedAt, 1_700_000_000_000);
 });
 
-test('a local-only development test is persisted but omitted from history and automatic sync', async () => {
+test('legacy development records stay out of history and automatic sync', async () => {
   const local = createHistoryStore(memoryStorage());
-  const record = createDevMatch();
-  const result = await createHistoryService(local).recordDevTest(record);
-  assert.equal(result.local, 'saved');
-  assert.equal(result.remote, 'unconfigured');
-  assert.match(result.details, /EXPO_PUBLIC_FIREBASE_PROJECT_ID/);
-  assert.deepEqual(await local.list(), [record]);
+  const record = finished('win', 'dev-test-local');
+  await local.save(record);
+  assert.deepEqual(await createHistoryService(local).list(), { records: [], syncFailed: false });
   const service = createHistoryService(local, {
-    list: async () => [record],
-    save: async () => assert.fail('Dev records require an explicit write'),
+    list: async () => [finished('loss', 'dev-test-remote')],
+    save: async () => assert.fail('Legacy development records must never be uploaded by sync'),
   });
   assert.deepEqual(await service.list(), { records: [], syncFailed: false });
 });
 
-test('development test skips remote persistence when local storage fails', async () => {
+test('recording a completed match skips remote persistence when local storage fails', async () => {
   let writes = 0;
   const service = createHistoryService({
     list: async () => [],
@@ -159,16 +154,14 @@ test('development test skips remote persistence when local storage fails', async
     list: async () => [],
     save: async () => { writes++; },
   });
-  assert.deepEqual(await service.recordDevTest(createDevMatch()), {
-    local: 'failed', remote: 'skipped', details: 'Storage unavailable',
-  });
+  await assert.rejects(service.record(finished()), /Storage unavailable/);
   assert.equal(writes, 0);
 });
 
-test('development test confirms the Firestore path only after a successful PATCH and retries identically', async () => {
+test('a denied Firestore write keeps local history and repeated writes use the same document and payload', async () => {
   const storage = memoryStorage();
   const local = createHistoryStore(storage);
-  const record = createDevMatch();
+  const record = finished();
   const path = `users/player-uid/matches/${record.id}`;
   const requests = [];
   const documents = new Map();
@@ -186,33 +179,31 @@ test('development test confirms the Firestore path only after a successful PATCH
     return Response.json(JSON.parse(init.body));
   });
   const service = createHistoryService(local, remote);
-  const failure = await service.recordDevTest(record);
-  assert.equal(failure.local, 'saved');
-  assert.equal(failure.remote, 'failed');
-  assert.match(failure.details, /PERMISSION_DENIED.*Firestore rules/);
+  await assert.rejects(service.record(record), /PERMISSION_DENIED.*Firestore rules/);
+  assert.deepEqual(await local.list(), [record]);
   assert.equal(documents.size, 0);
   for (let retry = 0; retry < 2; retry++) {
-    assert.deepEqual(await service.recordDevTest(record), { local: 'saved', remote: 'confirmed', path });
+    await service.record(record);
   }
   assert.deepEqual(requests, Array(3).fill(requests[0]));
   assert.equal(documents.size, 1);
   assert.deepEqual(await local.list(), [record]);
 });
 
-test('development test reports authentication and network failures without exposing Firebase URLs', async () => {
+test('Firebase reports authentication and network failures without exposing Firebase URLs', async () => {
   const config = { projectId: 'test-project', apiKey: 'test-key' };
   const storage = memoryStorage();
   const local = createHistoryStore(storage);
-  const record = createDevMatch();
+  const record = finished();
   const blocked = createFirebaseHistory(config, storage, async () =>
     Response.json({ error: { message: 'OPERATION_NOT_ALLOWED' } }, { status: 400 }));
-  const rejected = await createHistoryService(local, blocked).recordDevTest(record);
-  assert.equal(rejected.remote, 'failed');
-  assert.match(rejected.details, /Authentication.*OPERATION_NOT_ALLOWED.*Anonymous sign-in/);
+  await assert.rejects(createHistoryService(local, blocked).record(record),
+    /Authentication.*OPERATION_NOT_ALLOWED.*Anonymous sign-in/);
 
   const offline = createFirebaseHistory(config, storage, async url => { throw new Error(url); });
-  const disconnected = await createHistoryService(local, offline).recordDevTest(record);
-  assert.equal(disconnected.remote, 'failed');
-  assert.match(disconnected.details, /network request failed/);
-  assert.doesNotMatch(disconnected.details, /test-key/);
+  await assert.rejects(createHistoryService(local, offline).record(record), error => {
+    assert.match(error.message, /network request failed/);
+    assert.doesNotMatch(error.message, /test-key/);
+    return true;
+  });
 });

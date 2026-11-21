@@ -1,16 +1,11 @@
 import { router } from 'expo-router';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, NeoButton, surface } from '../components/club-ui';
 import { spacing } from '../components/theme';
 import { routes } from '../navigation/routes';
 import { ResultHeading, ResultNote, ResultsPage } from '../results/result-view';
 import { playHapticFeedback, preferencesStore, supportsHaptics, usePreferences } from '../settings/preferences';
 import type { Preferences } from '../settings/preferences-store';
-
-const DevHaptics = __DEV__ && Platform.OS === 'android'
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- Keep diagnostic code out of release bundles.
-  ? (require('../settings/dev-haptics') as typeof import('../settings/dev-haptics')).DevHaptics
-  : null;
 
 function PreferenceRow({ name, label, description, checked }: {
   name: keyof Preferences;
@@ -53,7 +48,6 @@ export default function SettingsScreen() {
         {supportsHaptics && <PreferenceRow name="haptics" label="Haptic feedback"
           description="Feel a pulse when enabled and after a match win." checked={preferences.haptics} />}
       </>}
-      {DevHaptics && <DevHaptics />}
       <NeoButton label="Home" color={colors.teal} onPress={() => router.dismissTo(routes.Home)} />
     </ResultsPage>
   );

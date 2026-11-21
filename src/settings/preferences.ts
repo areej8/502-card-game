@@ -19,7 +19,7 @@ export function playHapticFeedback() {
   const feedback = Platform.OS === 'android' && Platform.Version >= 30
     ? performAndroidHapticsAsync(AndroidHaptics.Confirm)
     : notificationAsync(NotificationFeedbackType.Success);
-  void feedback.catch(error => {
-    if (__DEV__) console.warn('Haptic feedback request failed.', error);
+  void feedback.catch(() => {
+    // Optional feedback must not interrupt Settings or Game Over.
   });
 }

@@ -1,24 +1,14 @@
-import { devMatchPrefix, newestFirst, type MatchRecord } from './history-store.ts';
+import { newestFirst, type MatchRecord } from './history-store.ts';
 
 type HistoryAdapter = {
   list(): Promise<MatchRecord[]>;
   save(record: MatchRecord): Promise<void>;
 };
 
-type RemoteHistoryAdapter = {
-  list(): Promise<MatchRecord[]>;
-  save(record: MatchRecord): Promise<void | string>;
-};
+// Existing installations may still contain records from the retired test control.
+const isRegularMatch = (record: MatchRecord) => !record.id.startsWith('dev-test-');
 
-export type DevWriteResult =
-  | { local: 'failed'; remote: 'skipped'; details: string }
-  | { local: 'saved'; remote: 'unconfigured' | 'failed'; details: string }
-  | { local: 'saved'; remote: 'confirmed'; path: string };
-
-const isRegularMatch = (record: MatchRecord) => !record.id.startsWith(devMatchPrefix);
-const errorDetails = (error: unknown) => error instanceof Error ? error.message : 'Unknown error.';
-
-export function createHistoryService(local: HistoryAdapter, remote?: RemoteHistoryAdapter) {
+export function createHistoryService(local: HistoryAdapter, remote?: HistoryAdapter) {
   const pendingLocal = new Map<string, MatchRecord>();
   let refreshing: Promise<{ records: MatchRecord[]; syncFailed: boolean }> | undefined;
 
@@ -51,27 +41,6 @@ export function createHistoryService(local: HistoryAdapter, remote?: RemoteHisto
     async record(record: MatchRecord) {
       await saveLocal(record);
       await remote?.save(record);
-    },
-    async recordDevTest(record: MatchRecord): Promise<DevWriteResult> {
-      if (isRegularMatch(record)) throw new Error('Development test ID required.');
-      try {
-        await local.save(record);
-      } catch (error) {
-        return { local: 'failed', remote: 'skipped', details: errorDetails(error) };
-      }
-      if (!remote) {
-        return {
-          local: 'saved', remote: 'unconfigured',
-          details: 'Set EXPO_PUBLIC_FIREBASE_PROJECT_ID and EXPO_PUBLIC_FIREBASE_API_KEY, then restart Expo.',
-        };
-      }
-      try {
-        const path = await remote.save(record);
-        if (!path) throw new Error('Firebase did not return a document path.');
-        return { local: 'saved', remote: 'confirmed', path };
-      } catch (error) {
-        return { local: 'saved', remote: 'failed', details: errorDetails(error) };
-      }
     },
     list() {
       refreshing ??= refresh().finally(() => { refreshing = undefined; });

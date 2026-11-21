@@ -9,10 +9,6 @@ import type { MatchRecord } from '../history/history-store';
 import { routes } from '../navigation/routes';
 import { ResultHeading, ResultNote } from '../results/result-view';
 
-const DevFirebaseTest = __DEV__
-  ? (require('../history/dev-firebase-test') as typeof import('../history/dev-firebase-test')).DevFirebaseTest
-  : null;
-
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 function HistoryRow({ record }: { record: MatchRecord }) {
@@ -50,6 +46,7 @@ export default function HistoryScreen() {
       if (active) setStatus('error');
     });
     return () => { active = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Retry reruns this effect while the screen stays focused.
   }, [attempt]));
 
   const retry = () => setAttempt(current => current + 1);
@@ -67,7 +64,6 @@ export default function HistoryScreen() {
               <NeoButton label="Retry sync" color={colors.yellow} onPress={retry} />
             </>}
             <NeoButton label="Home" color={colors.teal} onPress={() => router.dismissTo(routes.Home)} />
-            {DevFirebaseTest && <DevFirebaseTest />}
           </View>
         }
         ListEmptyComponent={status === 'loading' ? <ActivityIndicator accessibilityLabel="Loading match history" /> :

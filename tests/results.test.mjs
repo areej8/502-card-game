@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { replayResult } from '../src/results/dev-scenarios.ts';
+import { replayResult } from './fixtures/result-scenarios.ts';
 import { applyAction } from '../src/game/index.ts';
 import { matchResults, nextRoundAccepted, roundResults, scoreProgress } from '../src/results/result-model.ts';
 

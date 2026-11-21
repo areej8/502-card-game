@@ -120,7 +120,6 @@ export function createFirebaseHistory(config: Config, storage: KeyValueStorage, 
     }
     if (!session) throw new Error('Firebase authentication is unavailable.');
     return {
-      uid: session.uid,
       collection: `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/users/${encodeURIComponent(session.uid)}/matches`,
       headers: { Authorization: `Bearer ${session.token}` },
     };
@@ -145,13 +144,12 @@ export function createFirebaseHistory(config: Config, storage: KeyValueStorage, 
       return newestFirst(records);
     },
     async save(record: MatchRecord) {
-      const { collection, headers, uid } = await connection();
+      const { collection, headers } = await connection();
       await request(`${collection}/${encodeURIComponent(record.id)}`, {
         method: 'PATCH',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ fields: encodeFields(record) }),
       });
-      return `users/${uid}/matches/${record.id}`;
     },
   };
 }

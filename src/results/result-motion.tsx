@@ -27,7 +27,7 @@ export function useResultMotion(duration: number) {
   const { preferences, ready } = usePreferences();
   const reduced = useReducedMotion();
   const enabled = ready && preferences.animations && reduced === false;
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   const started = useRef(false);
 
   useEffect(() => {

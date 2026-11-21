@@ -5,8 +5,6 @@ import { colors, fonts, NeoButton, PlayingCard, ScreenContainer, surface } from 
 import type { Card } from '../game/types';
 import { liveRoutes } from '../navigation/routes';
 
-const DevResultPreview = __DEV__ ? (require('../results/dev-preview') as typeof import('../results/dev-preview')).DevResultPreview : null;
-
 const cards = [
   { card: { id: '7-hearts', rank: '7', suit: 'hearts' }, x: 16, y: 29, angle: '-19deg' },
   { card: { id: 'J-clubs', rank: 'J', suit: 'clubs' }, x: 70, y: 14, angle: '-6deg' },
@@ -64,7 +62,6 @@ export default function HomeScreen() {
               onPress={() => router.navigate(liveRoutes.History)} />
             <NeoButton label="Settings" color={colors.purple} icon={<Settings size={19} color={colors.ink} />}
               onPress={() => router.navigate(liveRoutes.Settings)} />
-            {DevResultPreview && <DevResultPreview />}
           </View>
 
           <Text style={styles.footer}>2–6 PLAYERS · 7 CARDS EACH · 502 POINTS</Text>

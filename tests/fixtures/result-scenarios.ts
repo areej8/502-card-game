@@ -1,15 +1,15 @@
-import { applyAction, getBotDecision } from '../game/index.ts';
-import type { GameState, Player, PlayerConfig } from '../game/types.ts';
+import { applyAction, getBotDecision } from '../../src/game/index.ts';
+import type { GameState, Player, PlayerConfig } from '../../src/game/types.ts';
 
-export const resultScenarios = {
-  emptyHand: { label: 'Empty hand · 2 players', seats: 2, seed: 2, round: 2 },
-  hearts: { label: '7 of Hearts · 2 players', seats: 2, seed: 1, round: 1 },
-  protected: { label: 'Protection and elimination · 6 players', seats: 6, seed: 1, round: 6 },
-  win: { label: 'Human win · 6 players', seats: 6, seed: 1, round: 8 },
-  loss: { label: 'Human loss · 2 players', seats: 2, seed: 3, round: 14 },
+const resultScenarios = {
+  emptyHand: { seats: 2, seed: 2, round: 2 },
+  hearts: { seats: 2, seed: 1, round: 1 },
+  protected: { seats: 6, seed: 1, round: 6 },
+  win: { seats: 6, seed: 1, round: 8 },
+  loss: { seats: 2, seed: 3, round: 14 },
 } as const;
 
-export type ResultScenario = keyof typeof resultScenarios;
+type ResultScenario = keyof typeof resultScenarios;
 
 export function replayResult(scenario: ResultScenario): GameState {
   const { seats, seed, round } = resultScenarios[scenario];
