@@ -4,6 +4,8 @@ import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-n
 import { colors, fonts, NeoButton, PlayingCard, ScreenContainer, surface } from '../components/club-ui';
 import type { Card } from '../game/types';
 import { routes } from '../navigation/routes';
+import { useCallback } from 'react';
+
 
 const cards = [
   { card: { id: '7-hearts', rank: '7', suit: 'hearts' }, x: 16, y: 29, angle: '-19deg' },

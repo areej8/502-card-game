@@ -8,12 +8,14 @@
  * - Jack: shows a four-suit picker while phase === 'choose-suit'.
  * - Bot turns: a cancellable timer asks getBotDecision for ONE action per
  *   revision, and is cancelled on unmount or any state change.
+ * - Music: starts when a match exists and keeps playing through Round Results;
+ *   it is stopped on quit (and on Home / Setup).
  * No game rules live here; legality always comes from the engine.
  */
 import { Redirect, router, useFocusEffect, useIsFocused } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CardBack, colors, fonts, NeoButton, PlayingCard, ScreenContainer } from '../components/club-ui';
+import { CardBack, colors, fonts, NeoButton, PlayingCard, ScreenContainer , surface  } from '../components/club-ui';
 import { ChatTab } from '../features/gameplay/chat-tab';
 import { Hand } from '../features/gameplay/hand';
 import { suitSymbol } from '../features/gameplay/match-log';
@@ -26,6 +28,9 @@ import type { CardId, Suit } from '../game/types';
 import { gameplayRedirect, routes } from '../navigation/routes';
 import { PauseModal } from '../features/gameplay/pause-modal';
 import { EnterMotion } from '../features/gameplay/motion';
+import { Layers, Pause, Play } from 'lucide-react-native';
+import { hardShadowOffset } from '../components/theme';
+import { startMusic } from '../audio/music';
 
 const BOT_DELAY_MS = 900;
 const suitColor: Record<Suit, string> = {
@@ -39,6 +44,14 @@ export default function GameplayScreen() {
   const selectedId = selection?.revision === state?.revision ? selection?.id : undefined;
   const [paused, setPaused] = useState(false);
   const focused = useIsFocused();
+  const hasMatch = !!state;
+
+  // Start music once a match exists. No cleanup on purpose: music must survive
+  // navigation to Round Results. quitMatch (and Home / Setup) stop it.
+  useEffect(() => {
+    if (hasMatch) startMusic();
+  }, [hasMatch]);
+
   const inPlay = state?.phase === 'turn' || state?.phase === 'choose-suit';
   const active = inPlay && !paused && focused;
   const humanTurn = active && activePlayer?.kind === 'human';
@@ -92,105 +105,139 @@ export default function GameplayScreen() {
   if (choosingSuit) status = 'CHOOSE A SUIT';
   else if (humanTurn) status = 'YOUR TURN';
   else if (inPlay) status = `${activePlayer?.name ?? 'BOT'} IS THINKING…`.toUpperCase();
+  const demandedRed = state.demandedSuit === 'hearts' || state.demandedSuit === 'diamonds';
 
   const gameTab = (
-    <ScrollView contentContainerStyle={styles.gameScroll} showsVerticalScrollIndicator={false}>
+    <View style={styles.gameWrap}>
+      {/* Fixed header: stays out of the ScrollView so it never clips */}
       <View style={styles.headerRow}>
-  <Text style={styles.header}>ROUND {state.round}</Text>
-  {inPlay ? (
-    <Pressable accessibilityRole="button" accessibilityLabel="Pause game" onPress={() => setPaused(true)} style={styles.pauseBtn}>
-      <Text style={styles.pauseText}>II</Text>
-    </Pressable>
-  ) : null}
-</View>
-
-      <View style={styles.strip}>
-        {state.players.map((p) => (
-          <Panel
-            key={p.id}
-            style={styles.stripCell}
-            color={p.id === state.currentPlayerId ? colors.yellow : colors.white}
-          >
-          <View style={styles.stripInner}>
-            <Text style={styles.small} numberOfLines={1}>
-              {p.name}{p.kind === 'human' ? ' (YOU)' : ''}
-            </Text>
-            <View style={styles.scoreRow}>
-              <Text style={styles.score}>{p.total}</Text>
-              <Text style={styles.small}>PTS</Text>
-            </View>
-            <Text style={styles.small}>{p.hand.length} CARDS</Text>
-          </View>
-          </Panel>
-        ))}
+        <Text accessibilityRole="header" style={styles.header}>ROUND {state.round}</Text>
+        {inPlay ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Pause game" onPress={() => setPaused(true)}>
+            {({ pressed }) => (
+              <>
+                {!pressed && <View style={surface.shadow} />}
+                <View style={[surface.outline, styles.pauseBtn, pressed && styles.pressed]}>
+                  <Pause size={20} color={colors.ink} />
+                </View>
+              </>
+            )}
+          </Pressable>
+        ) : null}
       </View>
 
-      {inPlay ? (
-        <Panel color={humanTurn ? colors.orange : colors.teal} style={styles.banner}>
-          <View style={styles.bannerInner}>
-            <Text accessibilityLiveRegion="polite" style={styles.status}>{status}</Text>
-            {penaltyText ? <Text style={styles.small}>{penaltyText}</Text> : null}
-          </View>
-        </Panel>
-      ) : null}
-
-      <View style={styles.table}>
-        <View style={styles.pile}>
-          <CardBack />
-          <Text style={styles.small}>DRAW · {state.drawPile.length}</Text>
-        </View>
-        <View style={styles.pile}>
-          {topDiscard ? (
-              <EnterMotion key={topDiscard.id} fromY={-30} fromScale={1.2} duration={200}>
-                <PlayingCard card={topDiscard} />
-              </EnterMotion>
-            ) : null}
-          <Text style={styles.small}>
-            {state.demandedSuit ? `SUIT: ${suitSymbol[state.demandedSuit]}` : 'DISCARD'}
-          </Text>
-        </View>
-      </View>
-
-      {choosingSuit ? (
-        <View style={styles.suitGrid}>
-          {suitActions.map((a) => (
-            <View key={a.suit} style={styles.suitCell}>
-              <NeoButton label={`${suitSymbol[a.suit]} ${a.suit}`} color={suitColor[a.suit]} onPress={() => dispatch(a)} />
-            </View>
+      <ScrollView contentContainerStyle={styles.gameScroll} showsVerticalScrollIndicator={false}>
+        <View style={styles.strip}>
+          {state.players.map((p) => (
+            <Panel
+              key={p.id}
+              style={styles.stripCell}
+              color={p.id === state.currentPlayerId ? colors.yellow : colors.white}
+            >
+              <View style={styles.stripInner}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {p.name}{p.kind === 'human' ? ' (YOU)' : ''}
+                </Text>
+                <View style={styles.statRow}>
+                  <View style={styles.scoreRow}>
+                    <Text style={styles.score}>{p.total}</Text>
+                    <Text style={styles.small}>PTS</Text>
+                  </View>
+                  <View style={styles.chip}>
+                    <Text style={styles.chipText}>{p.hand.length} CARDS</Text>
+                  </View>
+                </View>
+              </View>
+            </Panel>
           ))}
         </View>
-      ) : (
-        <View style={styles.actions}>
-          <View style={styles.actionCell}>
-            <NeoButton
-              label="Play"
-              color={colors.orange}
-              disabled={!humanTurn || !playAction}
-              onPress={() => playAction && dispatch(playAction)}
-            />
+
+        {inPlay ? (
+          <View style={styles.pillRow}>
+            <Panel color={humanTurn ? colors.orange : colors.teal}>
+              <View style={styles.pillInner}>
+                <Text accessibilityLiveRegion="polite" style={styles.status}>{status}</Text>
+              </View>
+            </Panel>
+            {penaltyText ? (
+              <Panel color={colors.pink}>
+                <View style={styles.pillInner}>
+                  <Text style={styles.small}>{penaltyText}</Text>
+                </View>
+              </Panel>
+            ) : null}
           </View>
-          <View style={styles.actionCell}>
-            <NeoButton
-              label={drawLabel}
-              color={colors.teal}
-              disabled={!humanTurn || !drawAction}
-              onPress={() => drawAction && dispatch(drawAction)}
-            />
+        ) : null}
+
+        {/* Table mat */}
+        <View style={styles.matWrap}>
+          <View style={surface.shadow} />
+          <View style={[surface.outline, styles.mat]}>
+            <View style={styles.pile}>
+              <CardBack size="small" />
+              <Text style={styles.small}>DRAW · {state.drawPile.length}</Text>
+            </View>
+            <View style={styles.pile}>
+              {topDiscard ? (
+                <EnterMotion key={topDiscard.id} fromY={-30} fromScale={1.2} duration={200}>
+                  <PlayingCard card={topDiscard} size="small" />
+                </EnterMotion>
+              ) : null}
+              {state.demandedSuit ? (
+                <View style={styles.suitBadge}>
+                  <Text style={[styles.suitText, { color: demandedRed ? colors.red : colors.ink }]}>
+                    SUIT {suitSymbol[state.demandedSuit]}
+                  </Text>
+                </View>
+              ) : (
+                <Text style={styles.small}>DISCARD</Text>
+              )}
+            </View>
           </View>
         </View>
-      )}
 
-      <Hand
-        cards={human?.hand ?? []}
-        selectedId={selectedId ?? null}
-        isPlayable={(card) => humanTurn && !choosingSuit && playableIds.has(card.id)}
-        onCardPress={(card) => setSelection(current =>
-          current?.id === card.id && current.revision === state.revision
-            ? null
-            : { id: card.id, revision: state.revision })}
-      />
+        {choosingSuit ? (
+          <View style={styles.suitGrid}>
+            {suitActions.map((a) => (
+              <View key={a.suit} style={styles.suitCell}>
+                <NeoButton label={`${suitSymbol[a.suit]} ${a.suit}`} color={suitColor[a.suit]} onPress={() => dispatch(a)} />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.actions}>
+            <View style={styles.actionCell}>
+              <NeoButton
+                label={drawLabel}
+                color={colors.teal}
+                icon={<Layers size={18} color={colors.ink} />}
+                disabled={!humanTurn || !drawAction}
+                onPress={() => drawAction && dispatch(drawAction)}
+              />
+            </View>
+            <View style={styles.actionCell}>
+              <NeoButton
+                label="Play"
+                color={colors.orange}
+                icon={<Play size={18} color={colors.ink} />}
+                disabled={!humanTurn || !playAction}
+                onPress={() => playAction && dispatch(playAction)}
+              />
+            </View>
+          </View>
+        )}
 
-    </ScrollView>
+        <Hand
+          cards={human?.hand ?? []}
+          selectedId={selectedId ?? null}
+          isPlayable={(card) => humanTurn && !choosingSuit && playableIds.has(card.id)}
+          onCardPress={(card) => setSelection(current =>
+            current?.id === card.id && current.revision === state.revision
+              ? null
+              : { id: card.id, revision: state.revision })}
+        />
+      </ScrollView>
+    </View>
   );
 function restartMatch() {
   if (!state) return;
@@ -219,22 +266,33 @@ function quitMatch() {
 const styles = StyleSheet.create({
   content: { flex: 1, width: '100%', maxWidth: 430, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 12 },
   body: { flex: 1 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  pauseBtn: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.yellow, borderWidth: 3, borderColor: colors.ink, borderRadius: 12 },
-  pauseText: { fontFamily: fonts.title, fontSize: 20, color: colors.ink },
-  gameScroll: { flexGrow: 1, gap: 12, paddingRight: 4 },
-  header: { fontFamily: fonts.title, fontSize: 24, color: colors.ink },
+  gameWrap: { flex: 1, gap: 10 },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingRight: 4, paddingBottom: 4 },
+  header: { fontFamily: fonts.title, fontSize: 26, color: colors.ink },
+  pauseBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.yellow },
+  pressed: { transform: [{ translateX: hardShadowOffset }, { translateY: hardShadowOffset }] },
+  gameScroll: { flexGrow: 1, gap: 14, paddingRight: 4, paddingBottom: 6 },
   strip: { flexDirection: 'row', gap: 12 },
   stripCell: { flex: 1 },
-  scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
-  stripInner: { alignItems: 'center', paddingVertical: 8, paddingHorizontal: 6 },
-  score: { fontFamily: fonts.title, fontSize: 28, color: colors.ink },
-  banner: { width: '100%' },
-  bannerInner: { alignItems: 'center', paddingVertical: 8, paddingHorizontal: 10, gap: 2 },
-  table: { flexDirection: 'row', justifyContent: 'center', gap: 32, paddingVertical: 4 },
+  stripInner: { paddingVertical: 8, paddingHorizontal: 10, gap: 4 },
+  name: { fontFamily: fonts.bold, fontSize: 13, color: colors.ink },
+  statRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
+  score: { fontFamily: fonts.title, fontSize: 26, color: colors.ink },
+  chip: { backgroundColor: colors.ink, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
+  chipText: { fontFamily: fonts.bold, fontSize: 11, color: colors.cream },
+
+  pillRow: { alignItems: 'center', gap: 8 },
+  pillInner: { paddingVertical: 4, paddingHorizontal: 16, alignItems: 'center' },
+  status: { fontFamily: fonts.title, fontSize: 14, color: colors.ink, textAlign: 'center' },
+
+  matWrap: { marginRight: 4 },
+  mat: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30, paddingVertical: 12, backgroundColor: colors.decoration },
   pile: { alignItems: 'center', gap: 6 },
+  suitBadge: { backgroundColor: colors.white, borderWidth: 2, borderColor: colors.ink, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
+  suitText: { fontFamily: fonts.title, fontSize: 13 },
   small: { fontFamily: fonts.bold, fontSize: 12, color: colors.ink, textAlign: 'center' },
-  status: { fontFamily: fonts.title, fontSize: 18, color: colors.ink, textAlign: 'center' },
+
   actions: { flexDirection: 'row', gap: 12 },
   actionCell: { flex: 1 },
   suitGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
