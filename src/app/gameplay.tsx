@@ -134,20 +134,20 @@ export default function GameplayScreen() {
               style={styles.stripCell}
               color={p.id === state.currentPlayerId ? colors.yellow : colors.white}
             >
-              <View style={styles.stripInner}>
+             <View style={styles.stripInner}>
                 <Text style={styles.name} numberOfLines={1}>
                   {p.name}{p.kind === 'human' ? ' (YOU)' : ''}
                 </Text>
-                <View style={styles.statRow}>
-                  <View style={styles.scoreRow}>
-                    <Text style={styles.score}>{p.total}</Text>
-                    <Text style={styles.small}>PTS</Text>
-                  </View>
-                  <View style={styles.chip}>
-                    <Text style={styles.chipText}>{p.hand.length} CARDS</Text>
-                  </View>
+                <View style={styles.scoreRow}>
+                  <Text style={styles.score} adjustsFontSizeToFit numberOfLines={1} minimumFontScale={0.6}>
+                    {p.total}
+                  </Text>
+                  <Text style={styles.small}>PTS</Text>
                 </View>
-              </View>
+                <View style={styles.chip}>
+                  <Text style={styles.chipText}>{p.hand.length} CARDS</Text>
+                </View>
+</View>
             </Panel>
           ))}
         </View>
@@ -274,14 +274,13 @@ const styles = StyleSheet.create({
   gameScroll: { flexGrow: 1, gap: 14, paddingRight: 4, paddingBottom: 6 },
   strip: { flexDirection: 'row', gap: 12 },
   stripCell: { flex: 1 },
-  stripInner: { paddingVertical: 8, paddingHorizontal: 10, gap: 4 },
   name: { fontFamily: fonts.bold, fontSize: 13, color: colors.ink },
   statRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
   score: { fontFamily: fonts.title, fontSize: 26, color: colors.ink },
-  chip: { backgroundColor: colors.ink, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 3 },
   chipText: { fontFamily: fonts.bold, fontSize: 11, color: colors.cream },
-
+  stripInner: { paddingVertical: 10, paddingHorizontal: 12, gap: 6, alignItems: 'flex-start' },
+  scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, maxWidth: '100%' },
+  chip: { backgroundColor: colors.ink, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   pillRow: { alignItems: 'center', gap: 8 },
   pillInner: { paddingVertical: 4, paddingHorizontal: 16, alignItems: 'center' },
   status: { fontFamily: fonts.title, fontSize: 14, color: colors.ink, textAlign: 'center' },
