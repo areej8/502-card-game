@@ -5,6 +5,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { colors } from '../components/theme';
+import { RecordMatchLog } from '../features/gameplay/match-log';
 import { GameProvider } from '../game/game-context';
 import { RecordCompletion } from '../history/record-completion';
 
@@ -17,6 +18,7 @@ export default function RootLayout() {
 
   return (
     <GameProvider>
+      <RecordMatchLog />
       <RecordCompletion />
       <StatusBar style="dark" />
       <Stack screenOptions={{
