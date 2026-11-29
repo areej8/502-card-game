@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, NeoButton, ScreenContainer, surface } from '../components/club-ui';
-import { liveRoutes } from '../navigation/routes';
+import { routes } from '../navigation/routes';
 
 const specials = [
   { mark: 'J', name: 'Jack', color: colors.yellow, rule: 'A wild card you can play on any card during normal play. Choose the suit the next player must follow.' },
@@ -52,7 +52,7 @@ export default function RulesScreen() {
       <View style={styles.back}>
         <NeoButton label="Back to Home" color={colors.yellow}
           icon={<ArrowLeft size={20} color={colors.ink} />}
-          onPress={() => router.canGoBack() ? router.back() : router.replace(liveRoutes.Home)} />
+          onPress={() => router.canGoBack() ? router.back() : router.replace(routes.Home)} />
       </View>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.content}>

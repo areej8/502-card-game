@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
-import { ArrowRight, ArrowUpRight, Settings } from 'lucide-react-native';
-import { Alert, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ArrowRight, ArrowUpRight, History, Settings } from 'lucide-react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { colors, fonts, NeoButton, PlayingCard, ScreenContainer, surface } from '../components/club-ui';
 import type { Card } from '../game/types';
-import { liveRoutes } from '../navigation/routes';
+import { routes } from '../navigation/routes';
+import { useCallback } from 'react';
+
 
 const cards = [
   { card: { id: '7-hearts', rank: '7', suit: 'hearts' }, x: 16, y: 29, angle: '-19deg' },
@@ -55,11 +57,13 @@ export default function HomeScreen() {
 
           <View style={styles.actions}>
             <NeoButton label="Play" color={colors.orange} icon={<ArrowUpRight size={20} color={colors.ink} />}
-              onPress={() => Alert.alert('Coming soon', 'Gameplay is coming soon.')} />
+              onPress={() => router.navigate(routes.GameSetup)} />
             <NeoButton label="Rules" color={colors.teal} icon={<ArrowRight size={20} color={colors.ink} />}
-              onPress={() => router.navigate(liveRoutes.Rules)} />
+              onPress={() => router.navigate(routes.Rules)} />
+            <NeoButton label="History" color={colors.yellow} icon={<History size={19} color={colors.ink} />}
+              onPress={() => router.navigate(routes.History)} />
             <NeoButton label="Settings" color={colors.purple} icon={<Settings size={19} color={colors.ink} />}
-              onPress={() => Alert.alert('Coming soon', 'Settings are coming soon.')} />
+              onPress={() => router.navigate(routes.Settings)} />
           </View>
 
           <Text style={styles.footer}>2–6 PLAYERS · 7 CARDS EACH · 502 POINTS</Text>

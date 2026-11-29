@@ -1,4 +1,5 @@
 import type { Href } from 'expo-router';
+import type { GameState } from '../game/types';
 
 export const routes = {
   Home: '/',
@@ -9,10 +10,15 @@ export const routes = {
   GameOver: '/game-over',
   History: '/history',
   Settings: '/settings',
-} as const;
+} as const satisfies Record<string, Href>;
 
 export type ScreenName = keyof typeof routes;
 export type ScreenPath = typeof routes[ScreenName];
 export type ScreenParams = Record<ScreenName, undefined>;
-export const liveRoutes = { Home: routes.Home, Rules: routes.Rules } satisfies Partial<Record<ScreenName, Href>>;
-export type LiveScreenName = keyof typeof liveRoutes;
+
+export function gameplayRedirect(phase: GameState['phase'] | undefined) {
+  if (!phase) return routes.Home;
+  if (phase === 'round-over') return routes.RoundResults;
+  if (phase === 'match-over') return routes.GameOver;
+  return null;
+}
